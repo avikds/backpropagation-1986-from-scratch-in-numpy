@@ -49,3 +49,42 @@ def logistic(x):
 
     return result
 
+# Step 2 - init_net
+def init_net(sizes, rng, scale=0.3):
+    """
+    Initialize a layered neural network with small random weights and biases.
+
+    Parameters
+    ----------
+    sizes : list or tuple
+        Number of units in each layer, starting from the input layer.
+        Example: [6, 2, 1].
+
+    rng : numpy.random.Generator
+        Random number generator used to initialize the parameters.
+
+    scale : float, default=0.3
+        Upper and lower bounds for uniform random initialization.
+
+    Returns
+    -------
+    list
+        A list of (W, b) tuples, one for each pair of neighboring layers.
+        W has shape (n_out, n_in), and b has shape (n_out,).
+    """
+    net = []
+
+    # Initialize parameters for each pair of consecutive layers.
+    for n_in, n_out in zip(sizes[:-1], sizes[1:]):
+
+        # Initialize weights first, with shape (n_out, n_in).
+        W = rng.uniform(-scale, scale, (n_out, n_in))
+
+        # Initialize biases next, with shape (n_out,).
+        b = rng.uniform(-scale, scale, n_out)
+
+        # Store the weights and biases for this layer.
+        net.append((W, b))
+
+    return net
+
