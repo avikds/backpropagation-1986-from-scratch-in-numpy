@@ -933,3 +933,99 @@ def family_net(rng, scale=1.0):
 
     return net, masks
 
+# Step 13 - train_family_trees
+def train_family_trees(X, D, rng, sweeps=1500, epsilon=0.05,
+                       decay=0.0005, scale=1.0):
+    """
+    Train the family-tree network using the two-stage learning
+    schedule described in the 1986 paper.
+
+    Stage 1:
+        20 sweeps with epsilon=0.005 and alpha=0.5.
+
+    Stage 2:
+        Remaining sweeps with the specified epsilon and alpha=0.9.
+
+    Both stages use margin=0.2, the specified weight decay,
+    and the connection masks from family_net().
+
+    Momentum velocity is carried forward between both stages.
+
+    Parameters
+    ----------
+    X : array-like
+        Training inputs with shape (n_cases, 36).
+
+    D : array-like
+        Desired outputs with shape (n_cases, 24).
+
+    rng : numpy.random.Generator
+        Random number generator used to initialize the network.
+
+    sweeps : int, default=1500
+        Total number of training sweeps.
+
+    epsilon : float, default=0.05
+        Learning rate for the second training stage.
+
+    decay : float, default=0.0005
+        Weight decay applied during both training stages.
+
+    scale : float, default=1.0
+        Weight initialization scale passed to family_net().
+
+    Returns
+    -------
+    tuple
+        (net, errors)
+
+        net : list
+            Trained network parameters.
+
+        errors : list
+            Error values recorded across all training sweeps,
+            with the first-stage errors followed by second-stage
+            errors.
+    """
+    # Step 1: Build the five-layer family-tree network
+    # and retrieve its connection masks.
+    net, masks = family_net(rng, scale=scale)
+
+    # Determine the number of sweeps in each training stage.
+    first_sweeps = min(20, sweeps)
+    remaining_sweeps = max(0, sweeps - 20)
+
+    # Step 2: First training stage.
+    # Use a smaller learning rate and momentum coefficient.
+    net, velocity, errors_first = train(
+        net,
+        X,
+        D,
+        sweeps=first_sweeps,
+        epsilon=0.005,
+        alpha=0.5,
+        decay=decay,
+        margin=0.2,
+        masks=masks
+    )
+
+    # Step 3: Second training stage.
+    # Continue training with the returned velocity from stage 1.
+    net, velocity, errors_second = train(
+        net,
+        X,
+        D,
+        sweeps=remaining_sweeps,
+        epsilon=epsilon,
+        alpha=0.9,
+        decay=decay,
+        margin=0.2,
+        masks=masks,
+        velocity=velocity
+    )
+
+    # Step 4: Combine errors from both training stages.
+    errors = errors_first + errors_second
+
+    return net, errors
+

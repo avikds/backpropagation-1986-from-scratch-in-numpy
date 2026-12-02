@@ -22,6 +22,7 @@ python scaffold.py
 - [x] **10.** mirror_pattern
 - [x] **11.** family_cases
 - [x] **12.** family_net
+- [x] **13.** train_family_trees
 
 ---
 
