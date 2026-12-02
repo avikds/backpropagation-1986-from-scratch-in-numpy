@@ -185,3 +185,73 @@ def output_error(y, d, margin=0.0):
 
     return E, dE_dy
 
+# Step 5 - backward
+def backward(net, states, d, margin=0.0):
+    """
+    Perform backpropagation through the network.
+
+    Calculate the derivatives of the error with respect to every
+    weight and bias, accumulated over all training cases.
+
+    Parameters
+    ----------
+    net : list
+        A list of (W, b) tuples representing the network layers.
+
+    states : list
+        Layer activations returned by forward().
+        Contains the input layer followed by every hidden and
+        output layer.
+
+    d : array-like
+        Desired output values with shape (n_cases, n_out).
+
+    margin : float, default=0.0
+        Margin passed to output_error() when calculating the
+        initial output error derivatives.
+
+    Returns
+    -------
+    list
+        A list of (dW, db) tuples, one per network layer,
+        in the same order as net.
+
+        dW has the same shape as W.
+        db has the same shape as b.
+    """
+    # Start with the derivative of the error with respect
+    # to the output layer activations.
+    _, dE_dy = output_error(states[-1], d, margin)
+
+    # Store gradients temporarily in reverse layer order.
+    grads_reversed = []
+
+    # Traverse the network from the output layer to the input layer.
+    for layer_idx in range(len(net) - 1, -1, -1):
+
+        # Retrieve the weights and bias of the current layer.
+        W, b = net[layer_idx]
+
+        # Activations of the layer below and the current layer.
+        y_below = states[layer_idx]
+        y = states[layer_idx + 1]
+
+        # Calculate the derivative with respect to each unit's
+        # total input using the logistic derivative.
+        dE_dx = dE_dy * y * (1.0 - y)
+
+        # Calculate the weight gradients, summed over all cases.
+        dW = dE_dx.T @ y_below
+
+        # Calculate the bias gradients, summed over all cases.
+        db = np.sum(dE_dx, axis=0)
+
+        # Store the gradients for the current layer.
+        grads_reversed.append((dW, db))
+
+        # Propagate the error derivative to the layer below.
+        dE_dy = dE_dx @ W
+
+    # Restore the original bottom-to-top network layer order.
+    return grads_reversed[::-1]
+

@@ -14,6 +14,7 @@ python scaffold.py
 - [x] **2.** init_net
 - [x] **3.** forward
 - [x] **4.** output_error
+- [x] **5.** backward
 
 ---
 
