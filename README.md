@@ -19,6 +19,7 @@ python scaffold.py
 - [x] **7.** train
 - [x] **8.** symmetry_data
 - [x] **9.** sweeps_to_learn
+- [x] **10.** mirror_pattern
 
 ---
 

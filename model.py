@@ -560,3 +560,146 @@ def sweeps_to_learn(net, inputs, targets, epsilon, alpha, max_sweeps):
     # Return None if the network did not learn within the limit.
     return None, net
 
+# Step 10 - mirror_pattern
+def mirror_pattern(W):
+    """
+    Measure how closely a two-hidden-unit network's input weights
+    match the mirror-symmetry solution described in the 1986 paper.
+
+    Parameters
+    ----------
+    W : array-like
+        Input-to-hidden weight matrix with shape (2, n),
+        where n is an even number of input units.
+
+    Returns
+    -------
+    dict
+        A dictionary containing four measurements:
+
+        mirror : list of float
+            For each hidden unit, the maximum absolute sum of
+            mirror-image weights divided by its largest absolute
+            weight.
+
+        ratios : list of list of float
+            Sorted absolute first-half weights, normalized by
+            the smallest absolute first-half weight.
+
+        opposite : float
+            Maximum absolute sum of corresponding weights from
+            the two hidden units, divided by the largest
+            absolute weight in the entire matrix.
+
+        min_gap : list of float
+            For each hidden unit, the smallest difference between
+            two subset sums of its first-half weights.
+    """
+    # Convert the weight matrix into a floating-point NumPy array.
+    W = np.asarray(W, dtype=float)
+
+    # Validate the required weight matrix structure.
+    if W.ndim != 2 or W.shape[0] != 2 or W.shape[1] % 2 != 0:
+        raise ValueError("W must have shape (2, n), where n is even.")
+
+    n = W.shape[1]
+    half = n // 2
+
+    # Store measurements for each hidden unit.
+    mirror = []
+    ratios = []
+    min_gap = []
+
+    # Find the largest absolute weight in the entire matrix.
+    global_max = np.max(np.abs(W)) if W.size else 0.0
+
+    # Generate all possible subsets of the first-half inputs.
+    subset_indices = np.arange(2**half)
+    bit_positions = np.arange(half)
+
+    subset_masks = (
+        (subset_indices[:, None] >> bit_positions) & 1
+    ).astype(float)
+
+    # Analyze each hidden unit independently.
+    for row in W:
+
+        # Extract the first-half input weights.
+        first_half = row[:half]
+
+        # Extract mirror-image weights in reverse order.
+        second_half = row[half:][::-1]
+
+        # --------------------------------------------------
+        # 1. Measure mirror-image weight symmetry.
+        # --------------------------------------------------
+        numerator = (
+            np.max(np.abs(first_half + second_half))
+            if half > 0 else 0.0
+        )
+
+        denominator = np.max(np.abs(row)) if n > 0 else 0.0
+
+        mirror_score = (
+            numerator / denominator
+            if denominator > 0 else 0.0
+        )
+
+        mirror.append(float(mirror_score))
+
+        # --------------------------------------------------
+        # 2. Calculate normalized first-half weight ratios.
+        # --------------------------------------------------
+        magnitudes = np.sort(np.abs(first_half))
+
+        if half > 0:
+            smallest = magnitudes[0]
+
+            # Handle zero minimum weights without runtime warnings.
+            with np.errstate(divide="ignore", invalid="ignore"):
+                normalized_ratios = magnitudes / smallest
+
+            ratios.append([
+                float(value) for value in normalized_ratios
+            ])
+        else:
+            ratios.append([])
+
+        # --------------------------------------------------
+        # 3. Calculate every possible subset sum.
+        # --------------------------------------------------
+        subset_sums = subset_masks @ first_half
+
+        # Sort the subset sums to find the smallest difference
+        # between any two distinct subset combinations.
+        sorted_sums = np.sort(subset_sums)
+
+        if len(sorted_sums) > 1:
+            gaps = np.diff(sorted_sums)
+            smallest_gap = np.min(gaps)
+        else:
+            smallest_gap = 0.0
+
+        min_gap.append(float(smallest_gap))
+
+    # --------------------------------------------------
+    # 4. Measure whether the two hidden units have
+    #    corresponding weights with opposite signs.
+    # --------------------------------------------------
+    opposite_numerator = (
+        np.max(np.abs(W[0] + W[1]))
+        if n > 0 else 0.0
+    )
+
+    opposite = (
+        opposite_numerator / global_max
+        if global_max > 0 else 0.0
+    )
+
+    return {
+        "mirror": mirror,
+        "ratios": ratios,
+        "opposite": float(opposite),
+        "min_gap": min_gap
+    }
+
