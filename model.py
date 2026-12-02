@@ -869,3 +869,67 @@ def family_cases():
 
     return cases, X, D
 
+# Step 12 - family_net
+def family_net(rng, scale=1.0):
+    """
+    Build the five-layer neural network for the family-tree experiment.
+
+    The network architecture is:
+        36 -> 12 -> 12 -> 6 -> 24
+
+    The first hidden layer contains two separate groups:
+        - Units 0 to 5 receive connections only from person inputs.
+        - Units 6 to 11 receive connections only from relationship inputs.
+
+    All subsequent layers are fully connected.
+
+    Parameters
+    ----------
+    rng : numpy.random.Generator
+        Random number generator used to initialize the network.
+
+    scale : float, default=1.0
+        Range parameter for uniform random weight and bias initialization.
+
+    Returns
+    -------
+    tuple
+        net : list
+            Network parameters as (W, b) tuples for each layer.
+
+        masks : list
+            Four entries, one per layer.
+            The first entry is a binary connection mask of shape (12, 36).
+            The remaining three entries are None.
+    """
+    # Initialize all four layers using the existing initialization function.
+    # The architecture consists of 36 inputs, followed by 12, 12, 6,
+    # and 24 units in successive layers.
+    net = init_net([36, 12, 12, 6, 24], rng, scale=scale)
+
+    # Retrieve the weights of the first hidden layer.
+    W, b = net[0]
+
+    # Create a mask where 1 indicates an existing connection
+    # and 0 indicates a missing connection.
+    mask = np.ones_like(W)
+
+    # Units 0 to 5 connect only to the 24 person inputs.
+    # Remove their connections to the 12 relationship inputs.
+    W[:6, 24:] = 0.0
+    mask[:6, 24:] = 0.0
+
+    # Units 6 to 11 connect only to the 12 relationship inputs.
+    # Remove their connections to the 24 person inputs.
+    W[6:, :24] = 0.0
+    mask[6:, :24] = 0.0
+
+    # Store the modified first-layer weights.
+    net[0] = (W, b)
+
+    # Only the first layer requires a connection mask.
+    # All subsequent layers remain fully connected.
+    masks = [mask, None, None, None]
+
+    return net, masks
+
