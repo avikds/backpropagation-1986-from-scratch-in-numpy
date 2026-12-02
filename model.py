@@ -346,3 +346,97 @@ def update_weights(net, grads, velocity, epsilon, alpha, decay=0.0, masks=None):
 
     return new_net, new_velocity
 
+# Step 7 - train
+def train(net, inputs, targets, sweeps, epsilon, alpha,
+          decay=0.0, margin=0.0, masks=None, velocity=None):
+    """
+    Train a layered neural network using the backpropagation
+    learning procedure described in the 1986 paper.
+
+    Gradients are accumulated over all training cases, and
+    weights and biases are updated once per training sweep.
+
+    Parameters
+    ----------
+    net : list
+        Network parameters represented as (W, b) tuples.
+
+    inputs : array-like
+        Training inputs with shape (n_cases, n_in).
+
+    targets : array-like
+        Desired outputs with shape (n_cases, n_out).
+
+    sweeps : int
+        Number of complete training iterations.
+
+    epsilon : float
+        Learning rate used for gradient descent.
+
+    alpha : float
+        Acceleration (momentum) coefficient.
+
+    decay : float, default=0.0
+        Weight decay fraction applied after each update.
+
+    margin : float, default=0.0
+        Output error tolerance passed to output_error().
+
+    masks : list or None, default=None
+        Optional connection masks passed to update_weights().
+
+    velocity : list or None, default=None
+        Previous weight changes for momentum.
+        If None, initializes all velocities to zero.
+
+    Returns
+    -------
+    tuple
+        (net, velocity, errors)
+
+        net : Updated network parameters.
+        velocity : Weight changes from the last sweep.
+        errors : List of Python floats recording the error
+                 before each sweep's weight update.
+    """
+    # Initialize velocity to zero for a fresh training session.
+    # Each velocity array has the same shape as its corresponding
+    # weight or bias array.
+    if velocity is None:
+        velocity = [
+            (np.zeros_like(W), np.zeros_like(b))
+            for W, b in net
+        ]
+
+    # Store the error recorded before each training sweep.
+    errors = []
+
+    # Perform the requested number of training sweeps.
+    for _ in range(sweeps):
+
+        # Step 1: Forward propagation through the entire network.
+        states = forward(net, inputs)
+
+        # Step 2: Calculate and record the current error
+        # before changing the network parameters.
+        E, _ = output_error(states[-1], targets, margin)
+        errors.append(float(E))
+
+        # Step 3: Calculate gradients for all weights and biases,
+        # accumulated over all training cases.
+        grads = backward(net, states, targets, margin)
+
+        # Step 4: Update weights and biases once per sweep,
+        # using gradient descent, momentum, decay, and masks.
+        net, velocity = update_weights(
+            net,
+            grads,
+            velocity,
+            epsilon,
+            alpha,
+            decay,
+            masks
+        )
+
+    return net, velocity, errors
+
