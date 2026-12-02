@@ -482,3 +482,81 @@ def symmetry_data(n=6):
 
     return X, D
 
+# Step 9 - sweeps_to_learn
+def sweeps_to_learn(net, inputs, targets, epsilon, alpha, max_sweeps):
+    """
+    Train the network until every output is within 0.2 of its target.
+
+    Training is performed one sweep at a time, preserving the
+    momentum velocity between consecutive sweeps.
+
+    Parameters
+    ----------
+    net : list
+        Initial network parameters represented as (W, b) tuples.
+
+    inputs : array-like
+        Input patterns with shape (n_cases, n_in).
+
+    targets : array-like
+        Desired outputs with shape (n_cases, n_out).
+
+    epsilon : float
+        Learning rate used for gradient descent.
+
+    alpha : float
+        Acceleration (momentum) coefficient.
+
+    max_sweeps : int
+        Maximum number of training sweeps.
+
+    Returns
+    -------
+    tuple
+        (t, net)
+
+        t : int or None
+            Number of sweeps required to learn the task.
+            Returns None if the task is not learned within
+            max_sweeps.
+
+        net : list
+            Network parameters at the point of learning,
+            or after max_sweeps if learning was unsuccessful.
+    """
+    # Start with no previous velocity.
+    # The train() function initializes it to zeros.
+    velocity = None
+
+    # Train the network one sweep at a time.
+    for t in range(1, max_sweeps + 1):
+
+        # Perform exactly one training sweep while carrying
+        # forward the velocity from the previous sweep.
+        net, velocity, _ = train(
+            net,
+            inputs,
+            targets,
+            sweeps=1,
+            epsilon=epsilon,
+            alpha=alpha,
+            decay=0.0,
+            margin=0.0,
+            masks=None,
+            velocity=velocity
+        )
+
+        # Evaluate the updated network using a margin of 0.2.
+        y = forward(net, inputs)[-1]
+
+        # Check whether every output is sufficiently close
+        # to its corresponding binary target.
+        E, _ = output_error(y, targets, margin=0.2)
+
+        # Return immediately when the entire task is learned.
+        if E == 0.0:
+            return t, net
+
+    # Return None if the network did not learn within the limit.
+    return None, net
+
