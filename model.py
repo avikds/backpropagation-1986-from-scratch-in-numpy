@@ -1029,3 +1029,80 @@ def train_family_trees(X, D, rng, sweeps=1500, epsilon=0.05,
 
     return net, errors
 
+# Step 14 - feature_scores
+def feature_scores(W, labels):
+    """
+    Measure how strongly each hidden unit's incoming weights
+    correlate with a given feature of the people.
+
+    The score is the absolute Pearson correlation between
+    each row of W and the labels.
+
+    Parameters
+    ----------
+    W : array-like
+        Weight matrix with shape (n_units, n_people).
+        Each row contains the incoming weights of one hidden unit.
+
+    labels : array-like
+        Numerical feature labels with length n_people.
+        Examples include nationality or generation.
+
+    Returns
+    -------
+    numpy.ndarray
+        Float array of shape (n_units,).
+        Each score is between 0 and 1.
+
+        A score of 1 indicates perfect positive or negative
+        correlation, while 0 indicates no linear correlation.
+
+        Returns 0 for constant weight rows or constant labels.
+    """
+    # Convert inputs to floating-point NumPy arrays.
+    W = np.asarray(W, dtype=float)
+    labels = np.asarray(labels, dtype=float)
+
+    # Validate the dimensions and compatibility of the inputs.
+    if W.ndim != 2:
+        raise ValueError("W must be a 2-dimensional array.")
+
+    if labels.ndim != 1 or labels.shape[0] != W.shape[1]:
+        raise ValueError(
+            "labels must be a 1-dimensional array with length n_people."
+        )
+
+    # Return zero scores if there are no people.
+    if W.shape[1] == 0:
+        return np.zeros(W.shape[0], dtype=float)
+
+    # Center each hidden unit's incoming weights around its mean.
+    W_centered = W - np.mean(W, axis=1, keepdims=True)
+
+    # Center the feature labels around their mean.
+    labels_centered = labels - np.mean(labels)
+
+    # Calculate the numerator of the Pearson correlation.
+    numerator = np.sum(
+        W_centered * labels_centered[None, :],
+        axis=1
+    )
+
+    # Calculate the denominator of the Pearson correlation.
+    W_spread = np.sum(W_centered ** 2, axis=1)
+    labels_spread = np.sum(labels_centered ** 2)
+
+    denominator = np.sqrt(W_spread * labels_spread)
+
+    # Calculate the absolute correlation.
+    # Constant rows or constant labels receive a score of zero.
+    scores = np.divide(
+        np.abs(numerator),
+        denominator,
+        out=np.zeros_like(numerator, dtype=float),
+        where=denominator > 0
+    )
+
+    # Protect against tiny floating-point deviations above 1.
+    return np.clip(scores, 0.0, 1.0)
+
