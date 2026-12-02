@@ -15,6 +15,7 @@ python scaffold.py
 - [x] **3.** forward
 - [x] **4.** output_error
 - [x] **5.** backward
+- [x] **6.** update_weights
 
 ---
 

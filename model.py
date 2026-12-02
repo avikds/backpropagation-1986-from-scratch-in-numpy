@@ -255,3 +255,94 @@ def backward(net, states, d, margin=0.0):
     # Restore the original bottom-to-top network layer order.
     return grads_reversed[::-1]
 
+# Step 6 - update_weights
+def update_weights(net, grads, velocity, epsilon, alpha, decay=0.0, masks=None):
+    """
+    Update network weights and biases using gradient descent
+    with an acceleration (momentum) term.
+
+    The weight change is calculated as:
+
+        delta_w(t) = -epsilon * gradient + alpha * delta_w(t-1)
+
+    The new parameters are updated using:
+
+        w = w + delta_w(t)
+
+    Weight decay is applied after the parameter update.
+    The stored velocity contains the parameter change before decay.
+
+    Parameters
+    ----------
+    net : list
+        Current network parameters as (W, b) tuples.
+
+    grads : list
+        Gradients as (dW, db) tuples, accumulated over all cases.
+
+    velocity : list
+        Previous weight changes as (vW, vb) tuples.
+        Contains zeros before the first training sweep.
+
+    epsilon : float
+        Learning rate.
+
+    alpha : float
+        Acceleration (momentum) coefficient.
+
+    decay : float, default=0.0
+        Fraction by which weights and biases are reduced
+        after each update.
+
+    masks : list or None, default=None
+        Optional list containing one entry per layer.
+        Each entry is either None or a binary mask with
+        the same shape as the layer's weight matrix.
+        Masked connections do not receive weight updates.
+
+    Returns
+    -------
+    tuple
+        (new_net, new_velocity)
+
+        new_net contains the updated (W, b) parameters.
+        new_velocity contains the parameter changes before decay.
+        The original input arrays remain unchanged.
+    """
+    new_net = []
+    new_velocity = []
+
+    # Process each layer independently.
+    for layer_idx, ((W, b), (dW, db), (vW, vb)) in enumerate(
+        zip(net, grads, velocity)
+    ):
+
+        # Calculate the weight change using gradient descent
+        # and the previous weight change (momentum).
+        delta_W = -epsilon * dW + alpha * vW
+
+        # Calculate the bias change using the same update rule.
+        delta_b = -epsilon * db + alpha * vb
+
+        # Apply the optional connection mask to weight changes.
+        # A zero mask prevents both the update and stored velocity.
+        if masks is not None and masks[layer_idx] is not None:
+            mask = np.asarray(masks[layer_idx], dtype=float)
+            delta_W = delta_W * mask
+
+        # Apply the calculated changes to the parameters.
+        updated_W = W + delta_W
+        updated_b = b + delta_b
+
+        # Apply weight decay after the parameter updates.
+        updated_W = (1.0 - decay) * updated_W
+        updated_b = (1.0 - decay) * updated_b
+
+        # Store the updated parameters.
+        new_net.append((updated_W, updated_b))
+
+        # Store the changes before weight decay.
+        new_velocity.append((delta_W, delta_b))
+
+    return new_net, new_velocity
+
