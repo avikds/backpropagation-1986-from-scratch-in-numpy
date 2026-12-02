@@ -129,3 +129,59 @@ def forward(net, inputs):
 
     return states
 
+# Step 4 - output_error
+def output_error(y, d, margin=0.0):
+    """
+    Calculate the output error and its derivative with respect to
+    the network's output activations.
+
+    The error is half the sum of squared differences between
+    actual and desired outputs, excluding units that fall within
+    the specified margin of their binary target.
+
+    Parameters
+    ----------
+    y : array-like
+        Actual network outputs with shape (n_cases, n_out).
+
+    d : array-like
+        Desired binary outputs (0 or 1), with the same shape as y.
+
+    margin : float, default=0.0
+        Tolerance for considering an output sufficiently close
+        to its desired binary target.
+
+    Returns
+    -------
+    tuple
+        E : float
+            Half the sum of squared output errors.
+
+        dE_dy : numpy.ndarray
+            Derivative of the error with respect to each output,
+            with the same shape as y.
+    """
+    # Convert actual and desired outputs to floating-point arrays.
+    y = np.asarray(y, dtype=float)
+    d = np.asarray(d, dtype=float)
+
+    # Calculate the initial derivative of the error with respect
+    # to each output: dE/dy = y - d.
+    dE_dy = y - d
+
+    # Identify outputs sufficiently close to their desired targets.
+    # For target 1, an output must be strictly greater than 1 - margin.
+    # For target 0, an output must be strictly less than margin.
+    within_margin = (
+        ((d == 1) & (y > 1.0 - margin)) |
+        ((d == 0) & (y < margin))
+    )
+
+    # Ignore the error contribution of outputs within the margin.
+    dE_dy = np.where(within_margin, 0.0, dE_dy)
+
+    # Calculate half the sum of squared derivatives over all cases.
+    E = float(0.5 * np.sum(dE_dy ** 2))
+
+    return E, dE_dy
+
