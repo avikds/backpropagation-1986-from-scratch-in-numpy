@@ -88,3 +88,44 @@ def init_net(sizes, rng, scale=0.3):
 
     return net
 
+# Step 3 - forward
+def forward(net, inputs):
+    """
+    Perform forward propagation through a layered neural network.
+
+    Each layer computes its weighted sum of inputs, adds its bias,
+    and applies the logistic activation function.
+
+    Parameters
+    ----------
+    net : list
+        A list of (W, b) tuples representing the network layers.
+        W has shape (n_out, n_in), and b has shape (n_out,).
+
+    inputs : array-like
+        Input data of shape (n_cases, n_in), with one input vector
+        per row.
+
+    Returns
+    -------
+    list
+        Layer states starting from the input layer.
+        Each state has shape (n_cases, n_units).
+    """
+    # Convert inputs to a floating-point NumPy array.
+    states = [np.asarray(inputs, dtype=float)]
+
+    # Process each layer sequentially.
+    for W, b in net:
+
+        # Calculate the weighted sum and add the layer biases.
+        total_input = states[-1] @ W.T + b
+
+        # Apply the logistic activation function.
+        layer_output = logistic(total_input)
+
+        # Store the activations of the current layer.
+        states.append(layer_output)
+
+    return states
+
