@@ -17,6 +17,7 @@ python scaffold.py
 - [x] **5.** backward
 - [x] **6.** update_weights
 - [x] **7.** train
+- [x] **8.** symmetry_data
 
 ---
 

@@ -440,3 +440,45 @@ def train(net, inputs, targets, sweeps, epsilon, alpha,
 
     return net, velocity, errors
 
+# Step 8 - symmetry_data
+def symmetry_data(n=6):
+    """
+    Generate all binary input patterns and their mirror-symmetry targets.
+
+    Each input pattern is represented by its binary value, with the
+    most significant bit appearing first.
+
+    A pattern is considered symmetric if it is identical when reversed.
+
+    Parameters
+    ----------
+    n : int, default=6
+        Number of binary input units.
+
+    Returns
+    -------
+    tuple
+        X : numpy.ndarray
+            All 2**n binary patterns, with shape (2**n, n).
+
+        D : numpy.ndarray
+            Target values with shape (2**n, 1).
+            A value of 1 indicates mirror symmetry; otherwise 0.
+    """
+    # Generate integers representing all possible binary patterns.
+    numbers = np.arange(2**n)
+
+    # Define bit positions from the most significant bit to the least.
+    bit_positions = np.arange(n - 1, -1, -1)
+
+    # Convert each integer into an n-bit binary vector.
+    X = ((numbers[:, None] >> bit_positions) & 1).astype(float)
+
+    # Identify patterns that remain unchanged when reversed.
+    symmetric = np.all(X == X[:, ::-1], axis=1)
+
+    # Convert Boolean symmetry indicators into float targets.
+    D = symmetric.astype(float).reshape(-1, 1)
+
+    return X, D
+
