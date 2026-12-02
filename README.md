@@ -20,6 +20,7 @@ python scaffold.py
 - [x] **8.** symmetry_data
 - [x] **9.** sweeps_to_learn
 - [x] **10.** mirror_pattern
+- [x] **11.** family_cases
 
 ---
 

@@ -703,3 +703,169 @@ def mirror_pattern(W):
         "min_gap": min_gap
     }
 
+# Step 11 - family_cases
+def family_cases():
+    """
+    Generate training cases for the English and Italian family trees.
+
+    Each case represents a (person, relationship) question.
+    The target identifies every person who satisfies that
+    relationship.
+
+    Parameters
+    ----------
+    None
+
+    Returns
+    -------
+    tuple
+        cases : list of tuple
+            Valid (person, relationship) pairs, ordered by
+            PEOPLE first and RELATIONSHIPS second.
+
+        X : numpy.ndarray
+            Input matrix with shape (len(cases), 36).
+            The first 24 columns represent people, and the
+            remaining 12 columns represent relationships.
+
+        D : numpy.ndarray
+            Target matrix with shape (len(cases), 24).
+            Each row contains a 1 for every valid answer.
+    """
+    # Create lookup dictionaries for efficient one-hot encoding.
+    people_index = {person: i for i, person in enumerate(PEOPLE)}
+    relationship_index = {
+        relationship: i
+        for i, relationship in enumerate(RELATIONSHIPS)
+    }
+
+    male_people = set(MALE)
+
+    # Identify relationships whose answers must be male.
+    male_relationships = {
+        "father", "husband", "son",
+        "brother", "uncle", "nephew"
+    }
+
+    # Build parent, child, and sibling relationships.
+    parents_of = {person: set() for person in PEOPLE}
+    children_of = {person: set() for person in PEOPLE}
+    siblings_of = {person: set() for person in PEOPLE}
+
+    for (father, mother), children in CHILDREN.items():
+
+        # Record the children of each parent.
+        children_of[father].update(children)
+        children_of[mother].update(children)
+
+        # Record both parents of every child.
+        for child in children:
+            parents_of[child].update((father, mother))
+
+            # Every other child of the same parents is a sibling.
+            siblings_of[child].update(
+                other for other in children if other != child
+            )
+
+    # Build the spouse lookup in both directions.
+    spouses = {}
+
+    for husband, wife in COUPLES:
+        spouses[husband] = wife
+        spouses[wife] = husband
+
+    # Identify the uncles and aunts of every person.
+    uncle_aunts_of = {person: set() for person in PEOPLE}
+
+    for person in PEOPLE:
+
+        for parent in parents_of[person]:
+
+            # A parent's siblings are the person's uncles and aunts.
+            for sibling in siblings_of[parent]:
+                uncle_aunts_of[person].add(sibling)
+
+                # The spouse of a parent's sibling is also an
+                # uncle or aunt by marriage.
+                spouse = spouses.get(sibling)
+
+                if spouse is not None:
+                    uncle_aunts_of[person].add(spouse)
+
+    # Generate all valid questions and their answers.
+    cases = []
+    answers_by_case = {}
+
+    for person in PEOPLE:
+
+        # Find every person who is a nephew or niece of this person.
+        nephews_nieces = {
+            relative
+            for relative in PEOPLE
+            if person in uncle_aunts_of[relative]
+        }
+
+        # Build the possible answers for each relationship.
+        candidates = {
+            "father": parents_of[person],
+            "mother": parents_of[person],
+            "husband": {spouses[person]} if person in spouses else set(),
+            "wife": {spouses[person]} if person in spouses else set(),
+            "son": children_of[person],
+            "daughter": children_of[person],
+            "brother": siblings_of[person],
+            "sister": siblings_of[person],
+            "uncle": uncle_aunts_of[person],
+            "aunt": uncle_aunts_of[person],
+            "nephew": nephews_nieces,
+            "niece": nephews_nieces
+        }
+
+        for relationship in RELATIONSHIPS:
+
+            possible_answers = candidates[relationship]
+
+            # Filter answers according to the required sex.
+            # Male relationships require q in MALE.
+            # All other relationships require q not in MALE.
+            answers = [
+                q for q in PEOPLE
+                if q in possible_answers
+                and (
+                    (relationship in male_relationships)
+                    == (q in male_people)
+                )
+            ]
+
+            # Keep only questions that have at least one answer.
+            if answers:
+                case = (person, relationship)
+                cases.append(case)
+                answers_by_case[case] = answers
+
+    # Allocate the input and target matrices.
+    X = np.zeros(
+        (len(cases), len(PEOPLE) + len(RELATIONSHIPS)),
+        dtype=float
+    )
+
+    D = np.zeros(
+        (len(cases), len(PEOPLE)),
+        dtype=float
+    )
+
+    # Encode each question and all its correct answers.
+    for k, (person, relationship) in enumerate(cases):
+
+        # One-hot encoding for the person.
+        X[k, people_index[person]] = 1.0
+
+        # One-hot encoding for the relationship.
+        X[k, len(PEOPLE) + relationship_index[relationship]] = 1.0
+
+        # Multi-hot encoding for every correct answer.
+        for answer in answers_by_case[(person, relationship)]:
+            D[k, people_index[answer]] = 1.0
+
+    return cases, X, D
+
